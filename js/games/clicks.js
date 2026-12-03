@@ -1,3 +1,4 @@
+import { detectTouch } from '../anticheat.js';
 import { el, grade } from '../util.js';
 
 const DURATION = 5000;
@@ -77,6 +78,12 @@ export default {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       const now = performance.now();
+      const touch = detectTouch(e, { challenge: 'clicks', clicks, elapsed: running ? now - t0 : 0 });
+      if (touch) {
+        over = true;
+        ctx.disqualify(touch);
+        return;
+      }
       if (!running) {
         running = true;
         t0 = now;

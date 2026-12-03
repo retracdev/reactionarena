@@ -42,6 +42,7 @@ js/games/*.js       one module per test, registered in js/games/index.js
 js/account/         retrac.space session, sign-in pop-up, welcome pill
 js/leaderboards.js  boards, API client and score submission
 js/ui/              leaderboard page, per-test top five, results-screen status
+js/anticheat.js     input checks and the block screen
 js/live-update.js   versions and in-place updates (classic script, loads first)
 js/splash.js        loading screen
 js/toasts.js        toast notifications

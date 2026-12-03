@@ -1,6 +1,7 @@
 import { GAMES } from './games/index.js';
 import { icon } from './icons.js';
 import { fmt } from './util.js';
+import { showBlockScreen } from './anticheat.js';
 import { shareLink, testShareUrl } from './share.js';
 import { check, getState, subscribe, isSignedIn, ACCOUNTS_URL } from './account/account.js';
 import { signIn, promptSignIn, takeCarriedRun } from './account/sign-in.js';
@@ -17,7 +18,7 @@ let teardown = null;
 /* Session: a sandbox for one run of a game. Everything a game schedules
    or listens to goes through here so it can be torn down cleanly.      */
 /* ------------------------------------------------------------------ */
-function createSession(stage, hudEl, onDone) {
+function createSession(stage, hudEl, onDone, onDisqualify) {
   const ac = new AbortController();
   const timers = new Set();
   const frames = new Set();
@@ -64,6 +65,12 @@ function createSession(stage, hudEl, onDone) {
       if (done) return;
       destroy();
       onDone(result);
+    },
+    // An anticheat tripped: the run ends here with no result.
+    disqualify(detection) {
+      if (done) return;
+      destroy();
+      onDisqualify(detection);
     },
   };
 
@@ -208,6 +215,7 @@ function renderGame(g) {
   let state = 'intro';
   let resultAt = 0;
   let resultBoardCleanup = null;
+  let removeBlock = null;
   const miniBoardCleanup = mountMiniBoard(app.querySelector('.mini-board-slot'), g);
 
   function endSession() {
@@ -215,6 +223,8 @@ function renderGame(g) {
     session = null;
     resultBoardCleanup?.();
     resultBoardCleanup = null;
+    removeBlock?.();
+    removeBlock = null;
   }
 
   function intro() {
@@ -239,12 +249,22 @@ function renderGame(g) {
     stage.innerHTML = '';
     stage.dataset.state = 'play';
     hud.innerHTML = '';
-    session = createSession(stage, hud, showResult);
+    session = createSession(stage, hud, showResult, block);
     g.run(session.ctx);
     const r = stage.getBoundingClientRect();
     if (r.bottom > window.innerHeight || r.top < 0) {
       stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+  }
+
+  function block(detection) {
+    session = null;
+    state = 'blocked';
+    stage.dataset.state = 'blocked';
+    removeBlock = showBlockScreen(detection, {
+      onHome: () => { location.hash = '#/'; },
+      onRetry: intro,
+    });
   }
 
   function showResult(r) {
@@ -290,7 +310,7 @@ function renderGame(g) {
   }
 
   function onKey(e) {
-    if (e.repeat) return;
+    if (e.repeat || state === 'blocked') return;
     if (state === 'play') {
       if (e.key === 'Escape') { e.preventDefault(); intro(); }
       return;
